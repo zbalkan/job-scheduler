@@ -28,7 +28,11 @@ private slots:
     void replaceTablesInvalidatesIndexes();
     void oneUserIndexRejectsOutOfRangeRow();
     void multiUserChildIndexRejectsNegativeRow();
+    void oneUserIndexRejectsOutOfRangeColumn();
+    void multiUserCommandHasNoChildren();
+    void multiUserNonZeroColumnHasNoChildren();
     void insertAddsRowAtRequestedPosition();
+    void insertUsesColumnZeroParent();
     void removeShiftsToNextRowOrReturnsInvalid();
     void dropMimeDataMovesCommandAndReturnsTrue();
     void movingBetweenTablesMarksBothForSave();
@@ -74,6 +78,47 @@ void TstCronModel::multiUserChildIndexRejectsNegativeRow()
     QVERIFY(model.index(0, 0, cronIdx).isValid());
 }
 
+void TstCronModel::oneUserIndexRejectsOutOfRangeColumn()
+{
+    std::vector<std::unique_ptr<Crontab>> crontabs;
+    crontabs.push_back(std::make_unique<Crontab>());
+    addCommand(*crontabs[0], "0 0 * * *", "echo one");
+
+    CronModel model(&crontabs);
+    QVERIFY(model.index(0, model.columnCount({}) - 1).isValid());
+    QVERIFY(!model.index(0, -1).isValid());
+    QVERIFY(!model.index(0, model.columnCount({})).isValid());
+}
+
+void TstCronModel::multiUserCommandHasNoChildren()
+{
+    std::vector<std::unique_ptr<Crontab>> crontabs;
+    crontabs.push_back(std::make_unique<Crontab>());
+    crontabs.push_back(std::make_unique<Crontab>());
+    addCommand(*crontabs[0], "0 0 * * *", "echo one");
+
+    CronModel model(&crontabs);
+    const auto table = model.index(0, 0);
+    const auto command = model.index(0, 0, table);
+    QVERIFY(command.isValid());
+    QCOMPARE(model.rowCount(command), 0);
+    QVERIFY(!model.index(0, 0, command).isValid());
+}
+
+void TstCronModel::multiUserNonZeroColumnHasNoChildren()
+{
+    std::vector<std::unique_ptr<Crontab>> crontabs;
+    crontabs.push_back(std::make_unique<Crontab>());
+    crontabs.push_back(std::make_unique<Crontab>());
+    addCommand(*crontabs[0], "0 0 * * *", "echo one");
+
+    CronModel model(&crontabs);
+    const auto table = model.index(0, 1);
+    QVERIFY(table.isValid());
+    QCOMPARE(model.rowCount(table), 0);
+    QVERIFY(!model.index(0, 0, table).isValid());
+}
+
 void TstCronModel::insertAddsRowAtRequestedPosition()
 {
     std::vector<std::unique_ptr<Crontab>> crontabs;
@@ -89,6 +134,27 @@ void TstCronModel::insertAddsRowAtRequestedPosition()
     QCOMPARE(model.rowCount(QModelIndex()), 2);
     QCOMPARE(insertedIdx.row(), 1);
     QCOMPARE(model.getTCommand(insertedIdx), inserted);
+}
+
+void TstCronModel::insertUsesColumnZeroParent()
+{
+    std::vector<std::unique_ptr<Crontab>> crontabs;
+    crontabs.push_back(std::make_unique<Crontab>());
+    crontabs.push_back(std::make_unique<Crontab>());
+
+    CronModel model(&crontabs);
+    const auto table = model.index(1, 0);
+    const auto selected = model.index(1, 1);
+    QSignalSpy insertedSpy(&model, &CronModel::rowsInserted);
+    auto *command = new TCommand("0 1 * * *", QString(), "echo new", QString(), crontabs[1].get());
+    const auto inserted = model.insertTCommand(selected, command);
+
+    QVERIFY(inserted.isValid());
+    QCOMPARE(inserted.parent(), table);
+    QCOMPARE(model.rowCount(table), 1);
+    QCOMPARE(model.getTCommand(inserted), command);
+    QCOMPARE(insertedSpy.count(), 1);
+    QCOMPARE(insertedSpy.at(0).at(0).value<QModelIndex>(), table);
 }
 
 void TstCronModel::removeShiftsToNextRowOrReturnsInvalid()

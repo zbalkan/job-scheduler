@@ -77,27 +77,18 @@ QModelIndex CronModel::parent(const QModelIndex &index) const
 
 QModelIndex CronModel::index(int row, int column, const QModelIndex &parent) const
 {
+    if (!hasIndex(row, column, parent)) {
+        return {};
+    }
 
     if (!parent.isValid()) {
         if (isOneUser()) {
-            if (row >= 0 && row < static_cast<int>((*crontabs).at(0)->getTCommands().size())) {
-                return createIndex(row, column, (*crontabs).at(0)->getTCommands().at(row).get());
-            }
-        } else {
-            if (row >= 0 && row < static_cast<int>(crontabs->size())) {
-                return createIndex(row, column, (*crontabs).at(row).get());
-            }
+            return createIndex(row, column, crontabs->at(0)->getTCommands().at(row).get());
         }
-    } else {
-        if (!isOneUser()) {
-            auto *cron = getCrontab(parent);
-            if (row >= 0 && row < static_cast<int>(cron->getTCommands().size())) {
-                return createIndex(row, column, cron->getTCommands().at(row).get());
-            }
-        }
+        return createIndex(row, column, crontabs->at(row).get());
     }
 
-    return {};
+    return createIndex(row, column, getCrontab(parent)->getTCommands().at(row).get());
 }
 
 Qt::ItemFlags CronModel::flags(const QModelIndex &idx) const
@@ -120,7 +111,7 @@ int CronModel::rowCount(const QModelIndex &parent) const
 {
 
     if (parent.isValid()) {
-        if (!parent.parent().isValid()) {
+        if (parent.column() == 0 && !parent.parent().isValid()) {
             if (!isOneUser()) {
                 return static_cast<int>(getCrontab(parent)->getTCommands().size());
             }
@@ -211,7 +202,7 @@ QModelIndex CronModel::insertTCommand(const QModelIndex &idx, TCommand *cmnd)
             } else {
                 cronPos = idx.row();
                 cmndPos = 0;
-                ins = idx;
+                ins = idx.siblingAtColumn(0);
             }
         }
     } else {
