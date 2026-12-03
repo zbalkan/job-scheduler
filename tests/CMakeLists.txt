@@ -26,3 +26,13 @@ add_executable(tst_crontab
 target_include_directories(tst_crontab PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(tst_crontab PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME tst_crontab COMMAND tst_crontab)
+
+add_executable(tst_cronimpact tst_cronimpact.cpp
+    ${CMAKE_SOURCE_DIR}/src/CronModel.cpp
+    ${CMAKE_SOURCE_DIR}/src/Crontab.cpp
+    ${CMAKE_SOURCE_DIR}/src/CronTime.cpp
+    ${CMAKE_SOURCE_DIR}/src/CronView.cpp
+    ${CMAKE_SOURCE_DIR}/src/ScrollableTreeView.cpp)
+target_include_directories(tst_cronimpact PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(tst_cronimpact PRIVATE Qt6::Widgets Qt6::Test)
+add_test(NAME tst_cronimpact COMMAND tst_cronimpact)
